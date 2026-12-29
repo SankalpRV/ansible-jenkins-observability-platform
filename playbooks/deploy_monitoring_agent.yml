@@ -1,0 +1,50 @@
+---
+- name: Configure Linux Servers and Deploy Prometheus Node Exporter
+  hosts: production
+  become: yes
+
+  vars:
+    node_exporter_version: "1.7.0"
+    node_exporter_bin: "/usr/local/bin/node_exporter"
+
+  tasks:
+    - name: 1. Ensure required system dependencies are installed
+      apt:
+        name:
+          - curl
+          - tar
+        state: present
+        update_cache: yes
+
+    - name: 2. Download official Prometheus Node Exporter release binary
+      get_url:
+        url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+        dest: "/tmp/node_exporter.tar.gz"
+        mode: '0644'
+
+    - name: 3. Extract Node Exporter archive
+      unarchive:
+        src: "/tmp/node_exporter.tar.gz"
+        dest: "/tmp"
+        remote_src: yes
+
+    - name: 4. Copy binary to system executable path (/usr/local/bin)
+      copy:
+        src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64/node_exporter"
+        dest: "{{ node_exporter_bin }}"
+        mode: '0755'
+        remote_src: yes
+
+    - name: 5. Clean up temporary downloaded archives
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/tmp/node_exporter.tar.gz"
+        - "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64"
+
+    - name: 6. Ensure Node Exporter daemon is running
+      shell: |
+        start-stop-daemon --start --background --exec {{ node_exporter_bin }} --oknodo
+      register: daemon_status
+      changed_when: false
