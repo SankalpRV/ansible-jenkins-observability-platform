@@ -16,34 +16,43 @@
         state: present
         update_cache: yes
 
-    - name: 2. Download official Prometheus Node Exporter release binary
+    - name: 2. Check if Node Exporter binary is already installed
+      stat:
+        path: "{{ node_exporter_bin }}"
+      register: node_exporter_stat
+
+    - name: 3. Download Prometheus Node Exporter release binary
       get_url:
         url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
         dest: "/tmp/node_exporter.tar.gz"
         mode: '0644'
+      when: not node_exporter_stat.stat.exists
 
-    - name: 3. Extract Node Exporter archive
+    - name: 4. Extract Node Exporter archive
       unarchive:
         src: "/tmp/node_exporter.tar.gz"
         dest: "/tmp"
         remote_src: yes
+      when: not node_exporter_stat.stat.exists
 
-    - name: 4. Copy binary to system executable path (/usr/local/bin)
+    - name: 5. Copy binary to system executable path (/usr/local/bin)
       copy:
         src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64/node_exporter"
         dest: "{{ node_exporter_bin }}"
         mode: '0755'
         remote_src: yes
+      when: not node_exporter_stat.stat.exists
 
-    - name: 5. Clean up temporary downloaded archives
+    - name: 6. Clean up temporary downloaded archives
       file:
         path: "{{ item }}"
         state: absent
       loop:
         - "/tmp/node_exporter.tar.gz"
         - "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64"
+      when: not node_exporter_stat.stat.exists
 
-    - name: 6. Ensure Node Exporter daemon is running
+    - name: 7. Ensure Node Exporter daemon is running
       shell: |
         start-stop-daemon --start --background --exec {{ node_exporter_bin }} --oknodo
       register: daemon_status
